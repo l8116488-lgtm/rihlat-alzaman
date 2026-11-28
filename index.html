@@ -226,5 +226,125 @@ let wi=0,qi=0,points=0,done=false;
 const $=id=>document.getElementById(id);
 
 function show(id){
- document.querySelectorAll('.screen').forEach(x=>x.
-…
+ document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));
+ $(id).classList.add('active');
+ if(id==='map')renderMap();
+}
+
+function renderMap(){
+ $('total').textContent=save.scores.reduce((a,b)=>a+b,0);
+ $('worlds').innerHTML=W.map((w,i)=>`
+ <div class="world ${i>save.unlock?'locked':''}">
+  <div class="emoji">${w[1]}</div>
+  <h3>${i+1}. ${w[0]}</h3>
+  <p>${w[2]}</p>
+  <p>${i>save.unlock?'🔒 مغلق':'⭐ '+save.scores[i]+' نقطة'}</p>
+  <button class="btn" ${i>save.unlock?'disabled':''} onclick="openWorld(${i})">
+  ${i>save.unlock?'مغلق':'استكشف'}
+  </button>
+ </div>
+ ${i===3?'<div class="mapline">⬇️ ✦ البوابة الأخيرة ✦ ⬇️</div>':''}
+ `).join('');
+}
+
+function openWorld(i){
+ if(i>save.unlock)return;
+ wi=i;
+ $('worldtag').textContent=`العالم ${i+1} من 5`;
+ $('worldemoji').textContent=W[i][1];
+ $('worldtitle').textContent=W[i][0];
+ $('worlddesc').textContent=W[i][2];
+ $('mission').textContent=W[i][3];
+ show('world');
+}
+
+function startQuiz(){
+ qi=0;points=0;
+ show('quiz');
+ renderQ();
+}
+
+function renderQ(){
+ done=false;
+ let q=W[wi][4][qi];
+ $('qworld').textContent=W[wi][0];
+ $('qnum').textContent=qi+1;
+ $('score').textContent=points;
+ $('qtext').textContent=q[0];
+ $('feedback').textContent='';
+ $('bar').style.width=(qi/3*100)+'%';
+ $('next').disabled=true;
+ $('next').textContent=qi===2?'عرض النتيجة 🏆':'السؤال التالي ←';
+ $('answers').innerHTML=q[1].map((a,i)=>
+ `<button class="answer" onclick="answer(${i},this)">${a}</button>`
+ ).join('');
+}
+
+function answer(i,el){
+ if(done)return;
+ done=true;
+ let q=W[wi][4][qi];
+ [...$('answers').children].forEach((b,n)=>{
+  b.disabled=true;
+  if(n===q[2])b.classList.add('correct');
+ });
+ if(i===q[2]){
+  points+=10;
+  $('feedback').textContent='إجابة صحيحة! أحسنتم ✨ +10 نقاط';
+  tone(760);
+ }else{
+  el.classList.add('wrong');
+  $('feedback').textContent='مو مشكلة! '+q[3];
+  tone(220);
+ }
+ $('score').textContent=points;
+ $('next').disabled=false;
+ $('bar').style.width=((qi+1)/3*100)+'%';
+}
+
+function nextQ(){
+ if(!done)return;
+ if(qi<2){qi++;renderQ();}
+ else finish();
+}
+
+function finish(){
+ save.scores[wi]=Math.max(save.scores[wi],points);
+ if(wi<4)save.unlock=Math.max(save.unlock,wi+1);
+ try{localStorage.setItem('rtz',JSON.stringify(save));}catch(e){}
+ $('winTitle').textContent=wi===4?'🌟 أنقذتم نواة الطاقة!':'🏆 مبروك يا مستكشفين!';
+ $('winDesc').textContent=wi===4?'أصبحت المجرة مضيئة من جديد! أنتم حماة الطاقة.':'أكملتم تحدي '+W[wi][0]+' بنجاح!';
+ $('reward').textContent=`💎 ${points*2} بلورة طاقة · ⭐ ${points/10} نجوم إنجاز`;
+ $('winScore').textContent=points;
+ $('continue').textContent=wi===4?'العودة للخريطة':'إلى العالم التالي 🚀';
+ show('win');
+ tone(900);
+}
+
+function advance(){
+ if(wi===4)show('map');
+ else openWorld(wi+1);
+}
+
+function showAchievements(){
+ $('achievementText').textContent=
+ 'العوالم المكتملة: '+Math.min(save.unlock+1,5)+' من 5 · مجموع النقاط: '+save.scores.reduce((a,b)=>a+b,0);
+ show('achievements');
+}
+
+let ctx;
+function tone(freq){
+ try{
+  ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();
+  let o=ctx.createOscillator(),g=ctx.createGain();
+  o.connect(g);g.connect(ctx.destination);
+  o.frequency.value=freq;
+  g.gain.setValueAtTime(.07,ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.22);
+  o.start();o.stop(ctx.currentTime+.22);
+ }catch(e){}
+}
+renderMap();
+</script>
+</body>
+</html>
